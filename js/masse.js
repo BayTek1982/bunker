@@ -91,11 +91,13 @@ export const LAMPEN = (() => {
   const l = [];
   for (const r of RAEUME) {
     const bx = r.x1 - r.x0, bz = r.z1 - r.z0, y = r.h - 0.17, mx = (r.x0 + r.x1) / 2, mz = (r.z0 + r.z1) / 2, kalt = !!r.kalt;
+    const ab = l.length;
     if (r.name === 'gang') for (let i = 0; i < 7; i++) l.push({ x: 5 + i * 3.7, y, z: 0, raum: r.name, kalt, aus: i % 2 === 1, watt: 35, flackert: i === 4 });   // jede zweite Lampe im Gang ist ausgefallen: helle Inseln, dunkle Stellen dazwischen
     else if (r.name === 'tunnel') for (const z of [-7, -4, -0.5]) l.push({ x: mx, y, z, raum: r.name, kalt });
     else if (bx * bz < 12) l.push({ x: mx, y, z: mz, raum: r.name, kalt });
     else if (bz >= bx) l.push({ x: mx, y, z: r.z0 + bz * 0.27, raum: r.name, kalt }, { x: mx, y, z: r.z0 + bz * 0.73, raum: r.name, kalt });
     else l.push({ x: r.x0 + bx * 0.27, y, z: mz, raum: r.name, kalt }, { x: r.x0 + bx * 0.73, y, z: mz, raum: r.name, kalt });
+    if (kalt) for (const q of l.slice(ab)) { q.roehre = true; q.y = r.h - 0.1; }   // kalte Räume: Leuchtstoffröhren längs x
   }
   return l;
 })();

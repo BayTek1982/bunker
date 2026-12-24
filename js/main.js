@@ -10,8 +10,8 @@ import { baueDinge, baueTuer } from './dinge.js';
 import { Laeufer } from './laufen.js';
 import { RAEUME, DURCHGAENGE, LAMPEN, TUEREN, tuerStellen } from './masse.js';
 import { LEUCHTEN, LICHT, LICHTKARTE } from './stoffe.js';
-import { lichtLaden, lichtAnlegen, helligkeit, flacker, glanzAnlegen, glanzSetzen, staubAnlegen } from './licht.js';
-import { texturenLaden, stoffeBauen } from './oberflaechen.js';
+import { lichtLaden, lichtAnlegen, helligkeit, flacker, glanzAnlegen, glanzSetzen, staubAnlegen, dunst } from './licht.js';
+import { texturenLaden, stoffeBauen, bodenSpiegel } from './oberflaechen.js';
 import { Ton } from './ton.js';
 
 const el = id => document.getElementById(id);
@@ -37,7 +37,7 @@ for (const [n, farbe] of Object.entries(LEUCHTEN)) materialien[n] = new THREE.Me
 const bau = new Bau(); baueBunker(bau); baueDinge(bau);
 const behelf = new URLSearchParams(location.search).has('behelf');
 const licht = behelf ? null : await lichtLaden();
-if (licht) { lichtAnlegen(materialien, licht); glanzAnlegen(materialien); }
+let spiegel = null; if (licht) { lichtAnlegen(materialien, licht); spiegel = bodenSpiegel(materialien, szene); glanzAnlegen(materialien, licht); }
 const netze = licht ? bau.netze(materialien, LICHTKARTE, licht.uv) : bau.netze(materialien); for (const n of netze.children) { n.castShadow = false; n.receiveShadow = false; n.matrixAutoUpdate = false; } szene.add(netze);
 // Türen: jedes Blatt ein eigenes Teil, das sich um sein Band dreht
 for (const t of TUEREN) { const b = new Bau(); baueTuer(b, t); t.teil = b.netze(materialien); t.teil.position.set(t.x, 0, t.z); szene.add(t.teil); }
@@ -60,11 +60,11 @@ const belichtung = uniform(1.45), linse = uniform(1), pipeline = new THREE.Rende
 const grund = pass(szene, kamera); grund.setMRT(mrt({ output, velocity: vec3(velocity, velocityViewZ) })); grund.getTexture('velocity').type = THREE.HalfFloatType;
 const tiefe = grund.getTextureNode('depth'), kontakt = ao(tiefe, null, kamera); kontakt.resolutionScale = 0.5; kontakt.radius.value = 0.3; kontakt.samples.value = 8; kontakt.distanceExponent.value = 1.5; kontakt.thickness.value = 0.6;
 const farbig = grund.getTextureNode('output'), hell = farbig.rgb.dot(vec3(0.2126, 0.7152, 0.0722)), schatten = mix(kontakt.getTextureNode().r.mul(0.85).add(0.15), 1, smoothstep(0.5, 2.0, hell));
-const ruhig = convertToTexture(traa(convertToTexture(vec4(farbig.rgb.mul(schatten), 1)), tiefe, grund.getTextureNode('velocity'), kamera)), schein = bloom(ruhig, 0.32, 0.7, 1.5);
+const ruhig = convertToTexture(traa(convertToTexture(vec4(farbig.rgb.mul(schatten), 1)), tiefe, grund.getTextureNode('velocity'), kamera)), schein = bloom(convertToTexture(vec4(ruhig.rgb.min(6), 1)), 0.32, 0.7, 1.5);
 pipeline.outputNode = Fn(() => {
   const m = screenUV.sub(0.5), r2 = m.dot(m), k = linse.mul(0.07), o = m.mul(r2.mul(k).add(1).sub(k.mul(0.5))).add(0.5), saum = m.mul(r2).mul(linse.mul(0.003));
   const f = vec3(ruhig.sample(o.add(saum)).r, ruhig.sample(o).g, ruhig.sample(o.sub(saum)).b).add(schein.sample(o).rgb);
-  const rand = mix(0.35, 1, smoothstep(0.95, 0.3, length(m.mul(vec2(1, 1.08))).mul(1.2)));
+  const rand = mix(0.5, 1, smoothstep(0.95, 0.3, length(m.mul(vec2(1, 1.08))).mul(1.2)));
   return vec4(f.mul(rand).mul(belichtung).mul(interleavedGradientNoise(screenCoordinate.add(time.mul(61))).sub(0.5).mul(0.04).add(1)), 1);
 })();
 
@@ -132,7 +132,7 @@ el('meldung').textContent = 'Klicken zum Betreten';
 
 // Hilfen zum Prüfen (Browser-Konsole)
 window.BU = {
-  laeufer, kamera, szene, renderer, pipeline, materialien, helligkeit, belichtung, linse, flacker, schein, kontakt, staub, licht, ton, tasten, dreiecke, groesse, spielen, TUEREN, tuerBedienen, tuerNah,
+  dunst, spiegel, laeufer, kamera, szene, renderer, pipeline, materialien, helligkeit, belichtung, linse, flacker, schein, kontakt, staub, licht, ton, tasten, dreiecke, groesse, spielen, TUEREN, tuerBedienen, tuerNah,
   ohneMenue: () => el('start').classList.add('aus'),
   sicht(x, z, gier = 0, nick = 0) { Object.assign(laeufer, { x, z, gier, nick, vx: 0, vz: 0 }); kameraSetzen(); },
   stand: () => ({ x: +laeufer.x.toFixed(2), z: +laeufer.z.toFixed(2), gier: +laeufer.gier.toFixed(2), ort: laeufer.ort(), beruehrt: laeufer.beruehrt, weg: +laeufer.weg.toFixed(2) }),
