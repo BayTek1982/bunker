@@ -303,6 +303,34 @@ function wandDinge(b) {
   const s = raum('schleuse'); for (let i = 0; i < 5; i++) b.box('eisen', s.x0 + 0.9 + i * 0.3, 1.6, s.z1 - 0.02, 0.02, 0.04, 0.05);   // Haken in der Schleuse
 }
 
+// Zurückgelassenes in den Schlafräumen: Koffer, Stiefel, Handtücher, Mäntel, Bücher
+function koffer(b, x, y, z, bx, h, bz, ry = 0) {
+  const m = new THREE.Matrix4().makeRotationY(ry).setPosition(x, y, z), k = (mat, X, Y, Z, a, c, e, r = 0.012) => { const g = new RoundedBoxGeometry(a, c, e, 2, Math.min(r, Math.min(a, c, e) * 0.45)); g.translate(X, Y, Z); b.kasten(mat, g, [a, c, e], m); };
+  k('koffer', 0, h * 0.31, 0, bx, h * 0.61, bz, 0.02); k('koffer', 0, h * 0.81, 0, bx + 0.004, h * 0.37, bz + 0.004, 0.02); k('schwarz', 0, h * 0.62, 0, bx + 0.002, 0.006, bz + 0.002, 0.002);
+  for (const sx of [-1, 1]) { k('blech', sx * bx * 0.3, h * 0.62, bz / 2 + 0.004, 0.035, 0.05, 0.008, 0.003); for (const sz of [-1, 1]) for (const Y of [0.03, h - 0.03]) k('schwarz', sx * (bx / 2 - 0.022), Y, sz * (bz / 2 - 0.022), 0.052, 0.066, 0.052, 0.012); }
+  const griff = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V3(-0.06, h * 0.5, bz / 2 + 0.002), V3(-0.05, h * 0.5, bz / 2 + 0.03), V3(0.05, h * 0.5, bz / 2 + 0.03), V3(0.06, h * 0.5, bz / 2 + 0.002)]), 14, 0.008, 8); b.dazu('schwarz', griff, m);
+}
+function stiefel(b, x, z, ry) { const c = Math.cos(ry), s = Math.sin(ry), P = (a, q) => [x + a * c + q * s, z - a * s + q * c]; for (const q of [-0.065, 0.065]) { const [ax, az] = P(-0.06, q), [bx, bz] = P(0.01, q * 1.15); b.schlauch('gummi', [V3(ax, 0.02, az), V3(ax, 0.15, az), V3(ax - 0.006 * c, 0.33, az + 0.01 * q)], 0.05, 16); b.polster('gummi', bx, 0.045, bz, 0.25, 0.085, 0.09, 0.04, ry); } }
+function haengt(b, mat, x, y, z, br, lang, dick = 0.012) {   // Tuch über einer Querstange (Stange längs x)
+  const n = welle(saat++); for (const [o, L] of [[1, lang], [-1, lang * 0.7]]) b.flaeche(mat, (u, v) => { const t = v * L, q = o > 0 ? u : 1 - u; return [x + (q - 0.5) * br + Math.sin(t * 6) * 0.006 * (q - 0.5), y + dick * Math.max(0, 1 - t * 30) - t + n(q * 0.3, v * 0.2) * 0.005, z + o * (dick + 0.005 * Math.min(1, t * 9) + Math.abs(Math.sin(q * 17 + n(q * 0.3, 0) * 2)) * 0.012 * Math.min(1, t * 4))]; }, 26, 14, br, L);
+}
+function mantel(b, x, y, z, mat) {   // Mantel am Haken, Wand liegt bei z
+  const n = welle(saat++); b.rohr('eisen', [x, y + 0.02, z], [x, y + 0.02, z + 0.06], 0.007, 0.007, 8);
+  b.flaeche(mat, (u, v) => { const q = u * 2 - 1, br = 0.075 + 0.15 * Math.min(1, Math.sqrt(v * 9)) + 0.07 * v; return [x + q * br, y + 0.02 - v * 1.02 - Math.abs(q) * 0.045 * (1 - v), z + 0.012 + (1 - q * q) * (0.05 + 0.05 * Math.sqrt(v)) + Math.abs(Math.sin(q * 6 + n(q * 0.2, v * 0.1) * 1.5)) * 0.022 * (0.3 + v)]; }, 44, 26, 0.6, 1.02);
+  for (const s of [-1, 1]) b.flaeche(mat, (u, v) => {   // Ärmel: wächst aus der Schulter heraus und hängt leicht nach vorn
+    const a = u * Math.PI * 2, r = (0.03 + 0.03 * Math.min(1, v * 6)) * (1 - v * 0.18), auf = Math.min(1, v * 3.5), X = x + s * (0.15 + 0.085 * Math.sin(auf * Math.PI / 2) + v * 0.02); return [X + Math.cos(a) * r, y - 0.1 - v * 0.62 + Math.cos(a) * s * -0.03 * (1 - auf) + n(u * 0.2, v * 0.3) * 0.004, z + 0.068 + v * 0.02 + Math.sin(-a) * r * (0.85 + 0.12 * Math.sin(v * 15 + n(0, v) * 2))]; }, 18, 26, 0.34, 0.62);
+  for (let i = 0; i < 4; i++) b.rohr('schwarz', [x + 0.02, y - 0.3 - i * 0.14, z + 0.115 + i * 0.006], [x + 0.02, y - 0.3 - i * 0.14, z + 0.13 + i * 0.006], 0.011, 0.011, 12);
+}
+function zurueckgelassen(b) {
+  for (const [name, t] of [['schlaf1', 0], ['schlaf2', 1]]) {
+    const r = raum(name), betten = DINGE.filter(d => d.typ === 'bett' && d.x0 > r.x0 && d.x1 < r.x1), L = betten.filter(d => d.x0 < r.x0 + 1), R = betten.filter(d => d.x0 > r.x0 + 1), m = (r.x0 + r.x1) / 2;
+    koffer(b, L[1 + t].x1 - 0.2, 0, L[1 + t].z0 + 1.2, 0.58, 0.17, 0.4, Math.PI / 2 + 0.08); koffer(b, R[2 - t].x0 + 0.17, 0, R[2 - t].z0 + 0.8, 0.52, 0.16, 0.36, -Math.PI / 2 - 0.12); koffer(b, m + (t ? -0.62 : 0.66), 0, r.z0 + 0.34, 0.5, 0.18, 0.34, 0.3);
+    stiefel(b, L[2 - t].x1 + 0.2, L[2 - t].z0 + 1.5, t ? 0.3 : -0.2); stiefel(b, R[1].x0 - 0.2, R[1].z0 + 1.0, Math.PI + 0.25);
+    for (const [d, y, x, mat, br] of [[L[2], 1.76, 0.02, t ? 'stoffblau' : 'handtuch', 0.36], [R[2], 1.16, -0.05, 'handtuch', 0.38], [R[1], 1.76, 0.03, t ? 'handtuch' : 'stoffblau', 0.4]]) haengt(b, mat, (d.x0 + d.x1) / 2 + x, y + 0.012, d.z1 - 0.03, br, 0.42);
+    mantel(b, m - 0.95, 1.78, r.z0, t ? 'leinen' : 'stoffblau'); mantel(b, m + 0.72, 1.78, r.z0, t ? 'stoffblau' : 'leinen');
+    for (let i = 0; i < 3; i++) b.box(['koffer', 'stoffblau', 'papier'][i], m - 0.24 + i * 0.008, 0.775 + i * 0.03, r.z0 + 0.42, 0.13, 0.028, 0.19, 0, 0.2 + i * 0.25);
+  }
+}
 // Stahlzargen in allen Raumtüren: Rahmen auf beiden Wandseiten, Futter in der Laibung, Schwelle
 function zargen(b) {
   for (const p of DURCHGAENGE.filter(p => p.achse === 'z')) {
@@ -359,7 +387,7 @@ export function baueDinge(b) {
     for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, m = Math.min(0.755 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), 1.27 / (Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)))); b.schraube('eisen', X - 0.1, ym + Math.sin(a) * m, Math.cos(a) * m, [-1, 0, 0], 0.013, 0.012); }
     b.box('eisen', X - 0.2, 0.03, 0, 0.4, 0.012, 0.9);
   }
-  zargen(b); splitter(b);
+  zargen(b); splitter(b); zurueckgelassen(b);
   // Zargen der beiden Drucktüren und Dusche im Entgiftungsraum
   for (const x of [-3, 3]) { b.box('zarge', x - 0.01, 0.96, -0.46, 0.05, 1.92, 0.12); b.box('zarge', x - 0.01, 0.96, 0.46, 0.05, 1.92, 0.12); b.box('zarge', x - 0.01, 1.91, 0, 0.05, 0.12, 1.04); for (let i = 0; i < 7; i++) for (const q of [-1, 1]) b.schraube('eisen', x - 0.035, 0.15 + i * 0.28, q * 0.485, [-1, 0, 0], 0.013, 0.012); }
   b.rohr('blech', [2.6, 0, -2.2], [2.6, 2.1, -2.2], 0.015); b.rohr('blech', [2.6, 2.1, -2.2], [2.3, 2.1, -2.2], 0.015); b.rohr('blech', [2.3, 2.1, -2.2], [2.3, 2.02, -2.2], 0.06, 0.02);
